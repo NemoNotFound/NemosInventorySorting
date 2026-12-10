@@ -24,12 +24,13 @@ import com.nemonotfound.nemos.inventory.sorting.service.config.ConfigService;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.inventory.SlotWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -90,7 +91,13 @@ public abstract class AbstractContainerScreenMixin extends Screen implements Sor
 
     @Shadow
     @Nullable
-    protected Slot hoveredSlot;
+    protected abstract SlotWidget getHoveredSlot();
+
+    @Unique
+    private Slot nemosInventorySorting$getHoveredSlot() {
+        var widget = getHoveredSlot();
+        return widget == null ? null : widget.slot();
+    }
 
     @Unique
     private final Set<Slot> nemosInventorySorting$previousHoveredSlots = new HashSet<>();
@@ -243,7 +250,7 @@ public abstract class AbstractContainerScreenMixin extends Screen implements Sor
 
         return HoveredSlotRangeService.getInstance().getSlotRange(
                 menu,
-                hoveredSlot,
+                nemosInventorySorting$getHoveredSlot(),
                 storageContainer,
                 SettingsConfig.INSTANCE.shouldIncludeHotbar(shiftDown)
         ).flatMap(slotRange -> matchingButtons.stream()
@@ -253,7 +260,7 @@ public abstract class AbstractContainerScreenMixin extends Screen implements Sor
 
     @Unique
     private boolean nemosInventorySorting$hasHoveredShortcutTarget() {
-        if (hoveredSlot == null || (Screen) this instanceof CreativeModeInventoryScreen) {
+        if (nemosInventorySorting$getHoveredSlot() == null || (Screen) this instanceof CreativeModeInventoryScreen) {
             return false;
         }
 
@@ -309,19 +316,20 @@ public abstract class AbstractContainerScreenMixin extends Screen implements Sor
         return nemosInventorySorting$handleDraggingSplitQuickMove(event);
     }
 
-    @Inject(method = "mouseScrolled", at = @At("HEAD"), cancellable = true)
-    private void mouseScrolled(double x, double y, double scrollX, double scrollY, CallbackInfoReturnable<Boolean> cir) {
-        if (!SettingsConfig.INSTANCE.isScrollTransferEnabled() || hoveredSlot == null) {
-            return;
+    @Override
+    public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
+        if (!SettingsConfig.INSTANCE.isScrollTransferEnabled() || nemosInventorySorting$getHoveredSlot() == null) {
+            return super.mouseScrolled(x, y, scrollX, scrollY);
         }
 
         var menu = nemosInventorySorting$getMenu();
         var shiftDown = minecraft.hasShiftDown();
         var scrollDelta = ScrollTransferService.resolveScrollDelta(scrollX, scrollY, shiftDown);
 
-        if (InventoryService.getInstance().handleSingleItemScrollMove(menu, hoveredSlot.index, scrollDelta, shiftDown)) {
-            cir.setReturnValue(true);
+        if (InventoryService.getInstance().handleSingleItemScrollMove(menu, nemosInventorySorting$getHoveredSlot().index, scrollDelta, shiftDown)) {
+            return true;
         }
+        return super.mouseScrolled(x, y, scrollX, scrollY);
     }
 
     @Unique
@@ -329,7 +337,7 @@ public abstract class AbstractContainerScreenMixin extends Screen implements Sor
         return SettingsConfig.INSTANCE.isSplitQuickMoveEnabled()
                 && event.hasShiftDown()
                 && event.button() == InputConstants.MOUSE_BUTTON_RIGHT
-                && hoveredSlot != null;
+                && nemosInventorySorting$getHoveredSlot() != null;
     }
 
     @Unique
@@ -338,9 +346,9 @@ public abstract class AbstractContainerScreenMixin extends Screen implements Sor
             return false;
         }
 
-        InventoryService.getInstance().handleSplitQuickMove(nemosInventorySorting$getMenu(), hoveredSlot.index);
-        nemosInventorySorting$previousHoveredSlots.add(hoveredSlot);
-        nemosInventorySorting$previousHoveredSlot = hoveredSlot;
+        InventoryService.getInstance().handleSplitQuickMove(nemosInventorySorting$getMenu(), nemosInventorySorting$getHoveredSlot().index);
+        nemosInventorySorting$previousHoveredSlots.add(nemosInventorySorting$getHoveredSlot());
+        nemosInventorySorting$previousHoveredSlot = nemosInventorySorting$getHoveredSlot();
         nemosInventorySorting$splitQuickMoveHandled = true;
         return true;
     }
@@ -360,7 +368,7 @@ public abstract class AbstractContainerScreenMixin extends Screen implements Sor
         if (
                 !SettingsConfig.INSTANCE.isSlotLockingEnabled()
                         || !event.hasAltDown()
-                        || nemosInventorySorting$previousHoveredSlots.contains(hoveredSlot)
+                        || nemosInventorySorting$previousHoveredSlots.contains(nemosInventorySorting$getHoveredSlot())
         ) {
             return false;
         }
@@ -374,8 +382,8 @@ public abstract class AbstractContainerScreenMixin extends Screen implements Sor
         return SettingsConfig.INSTANCE.isDragQuickMoveEnabled()
                 && event.hasShiftDown()
                 && event.button() == InputConstants.MOUSE_BUTTON_LEFT
-                && hoveredSlot != null
-                && nemosInventorySorting$previousHoveredSlot != hoveredSlot;
+                && nemosInventorySorting$getHoveredSlot() != null
+                && nemosInventorySorting$previousHoveredSlot != nemosInventorySorting$getHoveredSlot();
     }
 
     @Unique
@@ -384,14 +392,14 @@ public abstract class AbstractContainerScreenMixin extends Screen implements Sor
             return false;
         }
 
-        nemosInventorySorting$handleDraggingQuickMove(PRIMARY_MOUSE_BUTTON, hoveredSlot);
+        nemosInventorySorting$handleDraggingQuickMove(PRIMARY_MOUSE_BUTTON, nemosInventorySorting$getHoveredSlot());
         return true;
     }
 
     @Unique
     private boolean nemosInventorySorting$shouldHandleDraggingSplitQuickMove(MouseButtonEvent event) {
         return nemosInventorySorting$shouldHandleSplitQuickMove(event)
-                && nemosInventorySorting$previousHoveredSlot != hoveredSlot;
+                && nemosInventorySorting$previousHoveredSlot != nemosInventorySorting$getHoveredSlot();
     }
 
     @Unique
@@ -400,7 +408,7 @@ public abstract class AbstractContainerScreenMixin extends Screen implements Sor
             return false;
         }
 
-        nemosInventorySorting$handleDraggingSplitQuickMove(hoveredSlot);
+        nemosInventorySorting$handleDraggingSplitQuickMove(nemosInventorySorting$getHoveredSlot());
         return true;
     }
 
@@ -446,20 +454,18 @@ public abstract class AbstractContainerScreenMixin extends Screen implements Sor
         }
     }
 
-    @Inject(method = "extractTooltip", at = @At("HEAD"), cancellable = true)
-    private void extractTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY, CallbackInfo ci) {
-        if (!nemosInventorySorting$displayTooltip) {
-            ci.cancel();
-        }
+    @Override
+    public boolean nemosInventorySorting$shouldDisplayTooltip() {
+        return nemosInventorySorting$displayTooltip;
     }
 
     @Unique
     private void nemosInventorySorting$handleLockedSlot() { //TODO: Put into LockedService
-        if (hoveredSlot == null || !nemosInventorySorting$isLockableSlot(hoveredSlot.index)) {
+        if (nemosInventorySorting$getHoveredSlot() == null || !nemosInventorySorting$isLockableSlot(nemosInventorySorting$getHoveredSlot().index)) {
             return;
         }
 
-        var index = hoveredSlot.index - nemosInventorySorting$getInventoryStartIndex();
+        var index = nemosInventorySorting$getHoveredSlot().index - nemosInventorySorting$getInventoryStartIndex();
         var lockedSlot = new LockedSlot(index);
 
         if (!LockedSlotsConfig.INSTANCE.remove(lockedSlot)) {
@@ -467,7 +473,7 @@ public abstract class AbstractContainerScreenMixin extends Screen implements Sor
         }
 
         ConfigService.INSTANCE.writeConfig(true, LOCKED_SLOTS_CONFIG_PATH, LockedSlotsConfig.INSTANCE);
-        nemosInventorySorting$previousHoveredSlots.add(hoveredSlot);
+        nemosInventorySorting$previousHoveredSlots.add(nemosInventorySorting$getHoveredSlot());
     }
 
     @Unique
@@ -480,8 +486,8 @@ public abstract class AbstractContainerScreenMixin extends Screen implements Sor
         return (isInventoryMenu && isLockableInventoryIndex) || (!isInventoryMenu && isLockableContainerInventoryIndex);
     }
 
-    @Inject(method = "extractContents", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/inventory/AbstractContainerScreen;extractSlots(Lnet/minecraft/client/gui/GuiGraphicsExtractor;II)V"))
-    void renderHighlightedSlot(GuiGraphicsExtractor guiGraphicsExtractor, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
+    @Inject(method = "extractContents", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/inventory/AbstractContainerScreen;extractSlots(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V"))
+    void renderHighlightedSlot(GuiGraphicsExtractor guiGraphicsExtractor, CallbackInfo ci) {
         if (!SettingsConfig.INSTANCE.isSlotLockingEnabled() || !nemosInventorySorting$displayLockedSlots) {
             return;
         }
@@ -490,7 +496,7 @@ public abstract class AbstractContainerScreenMixin extends Screen implements Sor
             var menu = nemosInventorySorting$getMenu();
             var slot = menu.getSlot(lockedSlot.index() + nemosInventorySorting$getInventoryStartIndex());
 
-            guiGraphicsExtractor.blitSprite(RenderPipelines.GUI_TEXTURED, LOCKED_SLOT, slot.x, slot.y, 16, 16);
+            guiGraphicsExtractor.blitSprite(GuiPipeline.TEXTURED, LOCKED_SLOT, leftPos + slot.x, topPos + slot.y, 16, 16);
         }
     }
 

@@ -9,7 +9,8 @@
     "AbstractRecipeBookScreenMixin",
     "ContainerFilterMixin",
     "EditBoxMixin",
-    "InventoryScreenMixin"
+    "InventoryScreenMixin",
+    "SlotWidgetMixin"
   ],
   "server": [],
   "injectors": {

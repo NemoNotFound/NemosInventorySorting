@@ -19,9 +19,6 @@ import net.minecraft.world.inventory.InventoryMenu;
 import org.jetbrains.annotations.NotNull;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.List;
 
@@ -41,8 +38,9 @@ public abstract class InventoryScreenMixin extends AbstractRecipeBookScreen<@Not
         super(menu, recipeBookComponent, inventory, title);
     }
 
-    @Inject(method = "init", at = @At(value = "TAIL"))
-    public void init(CallbackInfo ci) {
+    @Override
+    protected void init() {
+        super.init();
         var componentConfigs = nemosInventorySorting$configService.readOrGetDefaultComponentConfigs();
 
         nemosInventorySorting$createConfiguredButtons(

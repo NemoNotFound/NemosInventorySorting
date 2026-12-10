@@ -11,7 +11,7 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.NotNull;
@@ -37,8 +37,8 @@ public abstract class AbstractButton extends AbstractWidget implements RecipeBoo
     protected abstract Identifier getTexture();
 
     @Override
-    protected void extractWidgetRenderState(@NotNull GuiGraphicsExtractor guiGraphicsExtractor, int mouseX, int mouseY, float partialTick) {
-        guiGraphicsExtractor.blitSprite(RenderPipelines.GUI_TEXTURED, getTexture(), this.getX(), this.getY(), this.getWidth(), this.getHeight());
+    protected void extractWidgetRenderState(@NotNull GuiGraphicsExtractor guiGraphicsExtractor) {
+        guiGraphicsExtractor.blitSprite(GuiPipeline.TEXTURED, getTexture(), this.getX(), this.getY(), this.getWidth(), this.getHeight());
     }
 
     @Override

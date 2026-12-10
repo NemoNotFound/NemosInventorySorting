@@ -2,6 +2,7 @@ package com.nemonotfound.nemos.inventory.sorting.service;
 
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.util.Util;
 
 public class ScrollTransferService {
     private static final long TRANSFER_COOLDOWN_NANOS = 50_000_000L;
@@ -27,7 +28,18 @@ public class ScrollTransferService {
     }
 
     public static double resolveScrollDelta(double scrollX, double scrollY, boolean shiftDown) {
-        return scrollY != 0 ? scrollY : shiftDown ? scrollX : 0;
+        return resolveScrollDelta(scrollX, scrollY, shiftDown, Util.getPlatform() == Util.OS.OSX);
+    }
+
+    static double resolveScrollDelta(double scrollX, double scrollY, boolean shiftDown, boolean macOS) {
+        if (scrollY != 0) {
+            return scrollY;
+        }
+        if (!shiftDown) {
+            return 0;
+        }
+        // macOS remaps Shift + wheel to the horizontal axis with the opposite sign.
+        return macOS ? -scrollX : scrollX;
     }
 
     public boolean handleSingleItemScrollMove(AbstractContainerMenu menu, int hoveredSlotIndex, double scrollDelta, boolean allowLastItem) {

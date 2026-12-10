@@ -34,12 +34,32 @@ class ScrollTransferServiceTest {
 
     @Test
     void usesHorizontalScrollDeltaWhenShiftRemapsTheScrollWheel() {
-        assertThat(ScrollTransferService.resolveScrollDelta(-1, 0, true)).isEqualTo(-1);
+        assertThat(ScrollTransferService.resolveScrollDelta(-1, 0, true, false)).isEqualTo(-1);
     }
 
     @Test
     void ignoresHorizontalScrollWithoutShift() {
-        assertThat(ScrollTransferService.resolveScrollDelta(-1, 0, false)).isZero();
+        assertThat(ScrollTransferService.resolveScrollDelta(-1, 0, false, false)).isZero();
+    }
+
+    @Test
+    void macShiftScrollPreservesVerticalTransferDirection() {
+        assertThat(ScrollTransferService.resolveScrollDelta(-1, 0, true, true))
+                .isEqualTo(ScrollTransferService.resolveScrollDelta(0, 1, false, true));
+        assertThat(ScrollTransferService.resolveScrollDelta(1, 0, true, true))
+                .isEqualTo(ScrollTransferService.resolveScrollDelta(0, -1, false, true));
+    }
+
+    @Test
+    void macVerticalScrollIsUnchangedWhenShiftIsHeld() {
+        assertThat(ScrollTransferService.resolveScrollDelta(-3, 2, true, true)).isEqualTo(2);
+        assertThat(ScrollTransferService.resolveScrollDelta(3, -2, true, true)).isEqualTo(-2);
+    }
+
+    @Test
+    void macHorizontalScrollRequiresShift() {
+        assertThat(ScrollTransferService.resolveScrollDelta(-1, 0, false, true)).isZero();
+        assertThat(ScrollTransferService.resolveScrollDelta(0, 0, true, true)).isZero();
     }
 
     @Test
